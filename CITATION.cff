@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use FishLBI, please cite it as below."
+type: software
+title: "FishLBI: Length-based indicators for data-limited fish and shrimp stocks"
+version: "2.3"
+date-released: "2026-12-30"
+authors:
+  - family-names: "Ragavan"
+    given-names: "N."
+    affiliation: "Department of Fisheries, University of Jaffna, Sri Lanka"
+url: "https://oj3chj-ragavan-nadarajah.shinyapps.io/FishLBI/"
+repository-code: "https://github.com/Ragav89/FishLBI"
+license: GPL-3.0-only
