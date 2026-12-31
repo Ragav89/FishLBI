@@ -55,7 +55,7 @@ Use one unit (cm or mm) for all lengths. Use at least 10 length classes, prefera
 
 ## How to cite
 
-Ragavan, N. (2026). FishLBI: Length-based indicators for data-limited fish and shrimp stocks (Version 2.3) [Web application]. Department of Fisheries, University of Jaffna, Sri Lanka. https://oj3chj-ragavan-nadarajah.shinyapps.io/FishLBI/
+Ragavan, N. (2026). FishLBI: Length-based indicators for data-limited fish and shrimp stocks (Version 2.3) [Web application]. Department of Fisheries, University of Jaffna, Sri Lanka. [https://oj3chj-ragavan-nadarajah.shinyapps.io/FishLBI/](https://doi.org/10.5281/zenodo.25827775 (app: https://oj3chj-ragavan-nadarajah.shinyapps.io/FishLBI/))
 
 ## References
 
