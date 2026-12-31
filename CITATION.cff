@@ -2,7 +2,8 @@ cff-version: 1.2.0
 message: "If you use FishLBI, please cite it as below."
 type: software
 title: "FishLBI: Length-based indicators for data-limited fish and shrimp stocks"
-version: "2.3"doi: "10.5281/zenodo.25827775
+version: "2.3"
+doi: "10.5281/zenodo.25827775"
 date-released: "2026-12-30"
 authors:
   - family-names: "Ragavan"
