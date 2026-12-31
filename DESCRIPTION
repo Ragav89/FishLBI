@@ -1,0 +1,24 @@
+Package: FishLBI
+Type: Package
+Title: Length-Based Indicators for Data-Limited Fish and Shrimp Stocks
+Version: 2.3.0
+Date: 2026-12-31
+Authors@R: person("N.", "Ragavan", email = "your.email@example.com", role = c("aut", "cre"),
+    comment = c(affiliation = "Department of Fisheries, University of Jaffna, Sri Lanka"))
+Description: Calculates the length-based indicators of Froese (2004) <doi:10.1111/j.1467-2979.2004.00144.x>
+    and ICES (2015) from raw lengths or length-frequency data, compares each with its reference
+    level, and gives 95% bootstrap confidence intervals. Missing life-history values (asymptotic
+    length, length at first maturity, optimum length) are estimated with the equations of Froese and
+    Binohlan (2000) <doi:10.1111/j.1095-8649.2000.tb00870.x> and the extra uncertainty is carried into
+    the intervals. Includes journal-ready figures and a Shiny web app for students.
+License: GPL (>= 3)
+URL: https://github.com/Ragav89/FishLBI, https://ragav89.github.io/FishLBI/
+BugReports: https://github.com/Ragav89/FishLBI/issues
+Depends: R (>= 4.1.0)
+Imports: ggplot2 (>= 3.4.0), grDevices, readxl, scales, stats, tools, utils
+Suggests: base64enc, bslib, knitr, rmarkdown, shiny, testthat (>= 3.0.0), writexl
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Encoding: UTF-8
+LazyData: false
+Config/roxygen2/version: 8.1.0

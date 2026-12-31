@@ -1,0 +1,9 @@
+^LICENSE$
+^README\.Rmd$
+^\.github$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^deploy$
+^CITATION\.cff$
+^\.gitignore$

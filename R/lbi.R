@@ -1,5 +1,5 @@
-# FishLBI 2.3 calculation functions. No Shiny code here, so they can be tested or
-# used directly from R. Lengths may be cm or mm; `u` converts to cm for the
+# FishLBI 2.3 calculation functions (internal). No Shiny code here, so they can be tested or
+# used directly from R through the exported wrappers in api.R. Lengths may be cm or mm; `u` converts to cm for the
 # empirical equations, which were fitted in cm with log10.
 
 # ---- Fixed uncertainty settings (change here only) ----
@@ -36,7 +36,7 @@ read_text <- function(txt) {
 # A sheet without a header: its first row was read as column names. Put it back.
 fix_header <- function(d) {
   nm <- suppressWarnings(as.numeric(names(d)))
-  if (ncol(d) && all(!is.na(nm))) { d <- rbind(setNames(as.data.frame(as.list(nm)), paste0("V", seq_along(nm))), setNames(d, paste0("V", seq_along(nm)))) }
+  if (ncol(d) && all(!is.na(nm))) { d <- rbind(stats::setNames(as.data.frame(as.list(nm)), paste0("V", seq_along(nm))), stats::setNames(d, paste0("V", seq_along(nm)))) }
   d
 }
 # One column = raw lengths. A second 'count' column = length-frequency data.
@@ -158,18 +158,18 @@ boot_lbi <- function(d, pr, p, B = RUNS, b = 3, seed = 2026) {
 }
 ci <- function(m) apply(m, 2, stats::quantile, probs = c((1 - LEVEL) / 2, 1 - (1 - LEVEL) / 2), names = FALSE)
 
-analyse <- function(cl, p, width = NULL, B = RUNS, b = 3) {
+analyse <- function(cl, p, width = NULL, B = RUNS, b = 3, seed = 2026) {
   d <- cl$data[order(cl$data$length), ]; lh <- life_history(p)
   width <- if (cl$grouped) cl$width else if (is.null(width)) suggest_width(d$length) else width
   pr <- prep(d$length, width, cl$grouped); est <- indicators(pr, d$count, lh, b)
-  M <- boot_lbi(d, pr, p, B, b); q <- ci(M)
+  M <- boot_lbi(d, pr, p, B, b, seed); q <- ci(M)
   t <- LBI; t$value <- est[t$key]; t$lo <- q[1, t$key]; t$hi <- q[2, t$key]       # ratio (or proportion)
   t$len <- est[t$est]; t$len_lo <- q[1, t$est]; t$len_hi <- q[2, t$est]           # length (or proportion)
   t$p_above <- sapply(seq_len(nrow(t)), function(i) mean(passes(M[, t$key[i]], i))); t$p_below <- 1 - t$p_above
   t$reached <- sapply(seq_len(nrow(t)), function(i) unname(passes(t$value[i], i)))
   t$spans <- t$lo < t$ref & t$hi > t$ref                                          # CI includes the reference
-  list(data = d, prep = pr, lh = lh, p = p, est = est, tab = t, width = width, n = sum(d$count),
-       classes = if (cl$grouped) round(diff(range(d$length)) / width) + 1 else n_classes(d$length, width), grouped = cl$grouped, n_bad = cl$n_bad)
+  structure(list(data = d, prep = pr, lh = lh, p = p, est = est, tab = t, width = width, n = sum(d$count), boot = M, B = B,
+       classes = if (cl$grouped) round(diff(range(d$length)) / width) + 1 else n_classes(d$length, width), grouped = cl$grouped, n_bad = cl$n_bad), class = "lbi")
 }
 
 ## ---- Wording ------------------------------------------------------------
@@ -188,6 +188,19 @@ ref_level <- function(r, i) {          # reference in the unit of the data
 }
 REF_RATIO <- c(Pmat = "100%", Lc_Lm = "> 1", L25_Lm = "> 1", Popt = "100%", Lmean_Lopt = "\u2248 1 (> 0.9)", Lmaxy_Lopt = "\u2248 1 (> 0.9)",
   Pmega = "> 30%", Lmax5_Linf = "> 0.8", L95_Linf = "> 0.8", Lmean_LFM = "\u2265 1")
+
+# Description, equation and ratio of each indicator (Table 1)
+INFO <- list(   # description, equation, ratio
+  Pmat = c("Share of the catch that is mature", "N(L \u2265 Lm) \u00f7 N \u00d7 100", ""),
+  Lc_Lm = c("Length at first capture: where fishing starts", "Lc = first class with n \u2265 0.5 \u00d7 n of the tallest class", "Lc/Lm"),
+  L25_Lm = c("Length below which 25% of the catch falls", "L25% = 25th percentile of length", "L25%/Lm"),
+  Popt = c("Share of the catch at optimum length", "N(0.9 Lopt \u2264 L \u2264 1.1 Lopt) \u00f7 N \u00d7 100", ""),
+  Lmean_Lopt = c("Average length of the fully caught fish, for best yield", "Lmean = mean of L \u2265 Lc", "Lmean/Lopt"),
+  Lmaxy_Lopt = c("Length class that gives the most catch weight", "Lmaxy = class with the highest n \u00d7 L\u00b3", "Lmaxy/Lopt"),
+  Pmega = c("Share of mega-spawners: large, old fish", "N(L > 1.1 Lopt) \u00f7 N \u00d7 100", ""),
+  Lmax5_Linf = c("Average length of the largest 5% of fish", "Lmax5% = mean of the largest 5%", "Lmax5%/L\u221e"),
+  L95_Linf = c("Length below which 95% of the catch falls", "L95% = 95th percentile of length", "L95%/L\u221e"),
+  Lmean_LFM = c("Average length of the fully caught fish, for sustainable fishing", "LF=M = 0.75 Lc + 0.25 L\u221e (when M/K = 1.5)", "Lmean/LF=M"))
 
 # ---- From probability to words. These five levels are used in Table 2.
 # q = probability of being below the reference

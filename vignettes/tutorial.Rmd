@@ -1,0 +1,305 @@
+---
+title: "FishLBI: a step-by-step tutorial"
+subtitle: "Length-based indicators for data-limited fish and shrimp stocks"
+author: "N. Ragavan, Department of Fisheries, University of Jaffna, Sri Lanka"
+date: "FishLBI version `r as.character(packageVersion('FishLBI'))`"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{FishLBI: a step-by-step tutorial}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.6, dpi = 110, out.width = "100%")
+library(FishLBI)
+```
+
+# 1. Introduction
+
+When a stock has no catch series, no survey and no age data, a sample of fish lengths can still say a good deal about how it is fished. Fishing removes the large fish first, so a heavily fished stock has a short mean length, few mature fish in the catch and few large spawners. **Length-based indicators (LBIs)** turn these ideas into numbers, and each number has a reference level against which it can be judged.
+
+**FishLBI** calculates ten indicators from two sources:
+
+* **Froese (2004)**: the proportion of mature fish *P*~mat~, the proportion of fish within 10% of the optimum length *P*~opt~ and the proportion of large "mega-spawners" *P*~mega~.
+* **ICES (2015)**, the WKLIFE V workshop: *L*~c~/*L*~m~, *L*~25%~/*L*~m~, *L*~max5%~/*L*~∞~, *L*~95%~/*L*~∞~, *L*~mean~/*L*~opt~, *L*~maxy~/*L*~opt~ and *L*~mean~/*L*~F=M~.
+
+What this package adds is that every indicator comes with a **95% confidence interval** and a **probability** of being below its reference level, and that **missing life-history values are estimated** (and the extra uncertainty is carried into the intervals) instead of stopping the analysis.
+
+This tutorial follows the order of the web app (see `run_app()`): data, life history, analysis, tables, figures. You can run every chunk yourself.
+
+# 2. Installation
+
+```{r install, eval = FALSE}
+install.packages("remotes")
+remotes::install_github("Ragav89/FishLBI")
+library(FishLBI)
+```
+
+To open the web app, which needs no R code, run
+
+```{r app, eval = FALSE}
+run_app()
+```
+
+# 3. The data
+
+FishLBI works with two kinds of length data.
+
+* **Raw lengths**: one number per fish.
+* **Length-frequency data**: a length class (its midpoint) and the number of fish in it.
+
+`lbi_data()` accepts a vector, a data frame, or the path of an Excel or CSV file. The package contains invented example data so that you can try every step.
+
+## 3.1 Raw lengths
+
+```{r raw}
+x <- lbi_example("raw")$length     # 600 invented lengths, in cm
+head(x)
+d <- lbi_data(x, unit = "cm")
+d
+```
+
+Raw lengths have to be grouped into classes. `lbi_data()` suggests a tidy class width that gives about 20 classes. Use **at least 10 classes, and preferably about 20**. Too few classes hide the shape of the distribution; too many leave single classes with a handful of fish and make the indicators jump.
+
+## 3.2 Length-frequency data
+
+If you already have counts per length class, give the midpoints and the counts.
+
+```{r grouped}
+lbi_example("counts")
+lbi_data(lbi_example("counts"))
+```
+
+## 3.3 Reading an Excel file
+
+The package ships with Excel files in the format that students use. The first sheet is read. A file with one column is read as raw lengths; a file with a length column and a count column as length-frequency data.
+
+```{r excel}
+list.files(system.file("extdata", package = "FishLBI"))
+f <- system.file("extdata", "dummy_fish_20_bins.xlsx", package = "FishLBI")
+bins <- lbi_data(f)
+bins
+```
+
+## 3.4 Units
+
+Lengths can be in **cm or mm**. Say so in `lbi_data()` and give every life-history value in the same unit. The equations that need centimetres convert for you.
+
+```{r mm}
+lbi_data(x * 10, unit = "mm")
+```
+
+# 4. Life-history values
+
+Every indicator is compared with a length of your species: the length at first maturity *L*~m~, the optimum length *L*~opt~ (where a cohort reaches its greatest weight) or the asymptotic length *L*~∞~. **Values measured on your own stock give the most reliable results and the narrowest confidence intervals.** When a value is missing, FishLBI estimates it:
+
+| Value | Estimated from | Equation | Source |
+|:--|:--|:--|:--|
+| *L*~∞~ | *L*~max~, the largest known length | log *L*~∞~ = 0.044 + 0.9841 log *L*~max~ | Froese and Binohlan (2000) |
+| *L*~m~ | *L*~∞~ | log *L*~m~ = 0.8979 log *L*~∞~ − 0.0782 | Froese and Binohlan (2000) |
+| *L*~opt~ | *L*~∞~ and M/K | *L*~opt~ = 3 *L*~∞~ / (3 + M/K) | Froese (2004) |
+| M/K | nothing | 1.5 | a common default |
+
+(Logarithms are base 10 and lengths in cm.) The three estimators are available as functions:
+
+```{r estimate}
+estimate_linf(lmax = 38)
+estimate_lm(linf = 40)
+estimate_lopt(linf = 40, mk = 1.5)
+```
+
+You may know **a ratio instead of a value**: for example, *L*~m~/*L*~∞~ from a related species. The ratio is used with `lm_linf`, and for shrimps and other invertebrates it is a better choice than the fish equation for *L*~m~.
+
+How much do the estimates matter? For one stock, *L*~m~ can lie roughly 0.56 to 1.77 times the value that the equation gives (a 95% range, from the residual error of the equation). This uncertainty is carried into the analysis, so an estimated *L*~m~ gives wider intervals than a measured one. Section 8 shows this.
+
+# 5. Running the analysis
+
+`lbi_analyse()` takes the data and whatever life-history values you have. Leave the rest as `NA`.
+
+```{r analyse}
+r <- lbi_analyse(d, linf = 40, lm = 20, mk = 1.5, B = 1000, seed = 2026)
+r
+```
+
+The printout shows the life-history values used and the ten indicators. Each bootstrap run redraws the fish with replacement **and** varies the life-history values, so the intervals include both the sampling error and the uncertainty of *L*~∞~, *L*~m~ and *L*~opt~. A value that you give varies by a coefficient of variation of 5% (10% for M/K and for a borrowed ratio); an estimated value varies by the residual error of its equation. `B` is the number of runs, and `seed` makes the result reproducible.
+
+# 6. Table 1: the indicators
+
+`lbi_table()` gives the tables as data frames, which you can edit, write to a file, or paste into a manuscript.
+
+```{r table1}
+t1 <- lbi_table(r, "indicators")
+t1[, c("indicator", "estimate", "ci", "reference")]
+```
+
+The same table also holds the **description**, the **equation** and the **indicator ratio** of each indicator, and the numbers (`value`, `lower`, `upper`) for plotting:
+
+```{r table1b}
+t1[, c("indicator", "description", "equation", "ratio")]
+```
+
+Proportions (*P*~mat~, *P*~opt~, *P*~mega~) are given in per cent, and lengths in the unit of your data.
+
+# 7. Table 2: comparison with the reference levels
+
+The ratio of each estimate to its reference length is compared with the reference level. Because the bootstrap gives a whole distribution for each ratio, we can say *how likely* it is that the indicator is below the reference.
+
+```{r table2}
+t2 <- lbi_table(r, "comparison")
+t2[, c("comparison", "estimate", "reference", "p_below", "p_at_or_above", "result")]
+```
+
+How to read it:
+
+* **`p_below`** is the share of bootstrap runs in which the indicator was below its reference level, and **`p_at_or_above`** is the share in which it reached the reference.
+* The wording follows the probability: **"Below"** or **"Above"** means 90% or more; **"Probably below/above"** means 65% to 90%; and **"At the reference"** means that the two sides are nearly equal (35% to 65%), so the data cannot tell.
+* The `meaning` column says in words what each result implies for the fishery, for example that fishing starts before the fish reach maturity.
+
+```{r meaning}
+t2$meaning[c(1, 5, 11)]
+```
+
+The reference levels are those of the sources: *P*~mat~ and *P*~opt~ 100%, *P*~mega~ above 30%, *L*~c~/*L*~m~ and *L*~25%~/*L*~m~ above 1, *L*~mean~/*L*~opt~ and *L*~maxy~/*L*~opt~ about 1 (above 0.9), *L*~max5%~/*L*~∞~ and *L*~95%~/*L*~∞~ above 0.8, and *L*~mean~/*L*~F=M~ at least 1. *L*~F=M~ is the mean length expected when F = M (a proxy for fishing at MSY); it is `(L∞ × K/M + 2 Lc) / (K/M + 2)` (Jardim et al. 2015), which equals 0.75 *L*~c~ + 0.25 *L*~∞~ when M/K = 1.5.
+
+A result is a statement about *one indicator*. The overall row counts how many of the ten are on each side. Read the indicators together, and do not treat a single one as a verdict on the stock.
+
+# 8. Missing life-history values: what it costs
+
+Suppose we know the stock's *L*~max~ but nothing else. FishLBI then estimates *L*~∞~, *L*~m~ and *L*~opt~.
+
+```{r missing}
+r_est <- lbi_analyse(d, lmax = 36, B = 1000)
+lbi_table(r_est, "life")
+```
+
+The `source` column says where each value came from. Compare the intervals of *P*~mat~ with a measured *L*~m~ and with an estimated one:
+
+```{r compare}
+ci_width <- function(res, key) { t <- lbi_table(res)[lbi_table(res)$indicator == key, ]; t$upper - t$lower }
+data.frame(
+  `Lm` = c("measured (20 cm)", "estimated"),
+  `Pmat` = c(lbi_table(r)$estimate[1], lbi_table(r_est)$estimate[1]),
+  `95% CI` = c(lbi_table(r)$ci[1], lbi_table(r_est)$ci[1]),
+  `width (points)` = round(c(ci_width(r, "Pmat"), ci_width(r_est, "Pmat")), 0),
+  check.names = FALSE)
+```
+
+The estimated version has a wider interval, and often a different estimate. This is the reason for the advice to **enter measured values whenever you have them**. FishLBI also warns you:
+
+```{r cautions}
+lbi_cautions(r_est)
+```
+
+If you give neither `linf` nor `lmax`, the largest fish in the sample stands in for *L*~max~. In a heavily fished stock the large fish are already gone, so this makes the stock look healthier than it is, and the package says so in the cautions.
+
+# 9. Figures
+
+## 9.1 Figure 1: the length distribution with *L*~m~, *L*~opt~ and *L*~∞~
+
+```{r fig1}
+plot(r)
+```
+
+The bars are the length classes, coloured by the zone they fall in: immature (below *L*~m~), mature but below the optimum, optimum length (within 10% of *L*~opt~) and mega-spawners (above 1.1 *L*~opt~). The brackets give *P*~mat~, *P*~opt~ and *P*~mega~ with their 95% confidence intervals.
+
+## 9.2 Figure 2: all indicators against their reference levels
+
+```{r fig2}
+plot(r, "reference")
+```
+
+Each point is the estimate divided by its reference level, with its 95% confidence interval. Points to the right of the dashed line meet the reference. An interval that crosses the line is a result that the data cannot settle.
+
+## 9.3 Saving figures for a journal
+
+Both figures are drawn as `ggplot` objects, so you can add to them as usual. `lbi_save_plot()` saves them at 180 mm width (double column); TIFF and PNG are 600 dpi and PDF is vector.
+
+```{r save, eval = FALSE}
+lbi_save_plot(plot(r), "Figure1.tiff", height = 4.5)
+lbi_save_plot(plot(r, "reference"), "Figure2.pdf", height = 4)
+```
+
+# 10. Choosing the class width
+
+For raw lengths the class width changes the indicators that depend on classes (*L*~c~, *L*~mean~, *L*~maxy~). The default picks a tidy width that gives about 20 classes. Here is the effect of other widths on the same fish:
+
+```{r width}
+w <- c(0.5, 1, 2, 4)
+res <- lapply(w, function(wi) lbi_analyse(d, linf = 40, lm = 20, width = wi, B = 300))
+data.frame(width_cm = w, classes = sapply(res, `[[`, "classes"),
+           Pmat = sapply(res, function(z) round(100 * z$est[["Pmat"]])),
+           Lc = sapply(res, function(z) z$est[["Lc"]]),
+           Lmean = sapply(res, function(z) round(z$est[["Lmean"]], 1)))
+```
+
+*P*~mat~ and the proportions hardly change, but *L*~c~ moves with the width, because it is the lower edge of a class. With 7 classes the picture is too coarse; with 45 the classes are noisy. About 20 is a good compromise. If your data are already in classes, the width is fixed by the data.
+
+# 11. A worked example: heavy and light fishing
+
+The package contains two invented samples from stocks that differ in fishing pressure. Both use the same procedure; only the life-history values differ because the stocks differ in size.
+
+```{r heavy}
+f1 <- system.file("extdata", "dummy_fish_heavy_fishing.xlsx", package = "FishLBI")
+f2 <- system.file("extdata", "dummy_fish_light_fishing.xlsx", package = "FishLBI")
+heavy <- lbi_analyse(lbi_data(f1), linf = 40, lm = 20, B = 1000)
+light <- lbi_analyse(lbi_data(f2), linf = 46, lm = 23, B = 1000)
+heavy
+```
+
+In the heavily fished sample, all ten indicators are below their references: the fish are caught before they mature, the mean length is far below the optimum and large spawners are almost absent. Now the lightly fished sample:
+
+```{r light}
+light
+```
+
+Here five of the ten indicators are above their references, and two more are at the reference. The ones still below are *P*~mat~ and *P*~opt~, whose targets of 100% are strict, and, probably, *P*~mega~. Plot the two samples to see the difference:
+
+```{r side}
+plot(heavy, "reference") + ggplot2::ggtitle("Heavily fished")
+plot(light, "reference") + ggplot2::ggtitle("Lightly fished")
+```
+
+# 12. Shrimps
+
+Shrimps and other invertebrates do not follow the fish equations for *L*~m~. Give a measured *L*~m~, or the ratio *L*~m~/*L*~∞~ from a related species. This example is a length-frequency table in **mm**.
+
+```{r shrimp}
+f3 <- system.file("extdata", "dummy_shrimp_length_count.xlsx", package = "FishLBI")
+sh <- lbi_data(f3, unit = "mm")
+sh
+rs <- lbi_analyse(sh, linf = 190, lm_linf = 0.5, B = 1000)
+lbi_table(rs, "life")
+```
+
+# 13. Good practice and limits
+
+* **Enter the fish you measured, not the raised catch.** The confidence intervals assume that each row is a fish. Counts raised to the total catch make the intervals far too narrow, and the package warns about them.
+* **Use a representative sample** from gear that can catch the large fish. The indicators assume a stable stock and a sample of the catch.
+* **Do at least 10 classes, preferably about 20**, and a few hundred fish if you can. With fewer than 100 fish, treat results as provisional.
+* **The confidence interval does not cover everything.** It covers sampling error and the uncertainty of the life-history values, but not bias in the sample, gear selection, or a wrong reference level.
+* **Use the indicators over time and together.** Kell et al. (2022) evaluated the skill of length-based indicators for identifying stock status and found it limited; trends over several years are more reliable than a single value.
+* **Your own life-history values come first.** The estimating equations are a fallback.
+
+# 14. The web app
+
+Everything above is also available without code: `run_app()` opens the same calculations as a web page, where students upload an Excel file, tick the life-history values they have, press **Start analysis**, and get the tables, the figures and a report. The app is also online at <https://oj3chj-ragavan-nadarajah.shinyapps.io/FishLBI/>.
+
+# 15. Citing FishLBI
+
+```{r cite}
+citation("FishLBI")
+```
+
+# References
+
+* Beverton RJH, Holt SJ (1957) *On the Dynamics of Exploited Fish Populations.* Reprinted 1993, Springer. <https://doi.org/10.1007/978-94-011-2106-4>
+* Efron B (1979) Bootstrap methods: another look at the jackknife. *The Annals of Statistics* 7:1–26. <https://doi.org/10.1214/aos/1176344552>
+* Froese R (2004) Keep it simple: three indicators to deal with overfishing. *Fish and Fisheries* 5:86–91. <https://doi.org/10.1111/j.1467-2979.2004.00144.x>
+* Froese R, Binohlan C (2000) Empirical relationships to estimate asymptotic length, length at first maturity and length at maximum yield per recruit in fishes, with a simple method to evaluate length frequency data. *Journal of Fish Biology* 56:758–773. <https://doi.org/10.1111/j.1095-8649.2000.tb00870.x>
+* ICES (2015) Report of the Fifth Workshop on the Development of Quantitative Assessment Methodologies based on LIFE-history traits, exploitation characteristics, and other relevant parameters for data-limited stocks (WKLIFE V). ICES CM 2015/ACOM:56. <https://archimer.ifremer.fr/doc/00586/69843/67738.pdf>
+* Jardim E, Azevedo M, Brites NM (2015) Harvest control rules for data limited stocks using length-based reference points and survey biomass indices. *Fisheries Research* 171:12–19. <https://doi.org/10.1016/j.fishres.2014.11.013>
+* Kell LT, Minto C, Gerritsen HD (2022) Evaluation of the skill of length-based indicators to identify stock status and trends. *ICES Journal of Marine Science* 79:1202–1216. <https://doi.org/10.1093/icesjms/fsac043>

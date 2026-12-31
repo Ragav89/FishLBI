@@ -1,0 +1,23 @@
+url: https://ragav89.github.io/FishLBI/
+template:
+  bootstrap: 5
+  bootswatch: flatly
+  bslib:
+    primary: "#0b6e75"
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+  components:
+    intro:
+      text: Tutorial
+      href: articles/tutorial.html
+reference:
+  - title: Read the data
+    contents: [lbi_data, lbi_example]
+  - title: Run the analysis
+    contents: [lbi_analyse, estimate_life]
+  - title: Tables, figures and checks
+    contents: [lbi_table, plot.lbi, lbi_save_plot, lbi_cautions]
+  - title: Web app
+    contents: [run_app]
